@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostBin // Secure Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ghost-accent: #d946ef;
+            --ghost-bg: #050505;
+        }
+
+        body { 
+            background-color: var(--ghost-bg); 
+            color: #fafafa; 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden; /* Main app is a fixed-height dashboard */
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Sick Animated Background */
+        .bg-mesh {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            background: 
+                radial-gradient(circle at 0% 0%, rgba(217, 70, 239, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 1) 0%, rgba(5, 5, 5, 1) 100%);
+        }
+
+        #unlock-container .glass-panel {
+    transform: scale(0.95);
+    opacity: 0;
+    transition: all 0.2s ease-out;
+}
+
+#unlock-container.show .glass-panel {
+    transform: scale(1);
+    opacity: 1;
+}
+
+
+        .bg-noise {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            opacity: 0.03;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3Base-filter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Glassmorphism Terminal */
+        .glass-panel {
+            background: rgba(10, 10, 10, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: var(--ghost-accent); }
+
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(217, 70, 239, 0.2); }
+            50% { border-color: rgba(217, 70, 239, 0.5); }
+        }
+        .active-glow { animation: pulse-border 3s infinite; }
+    </style>
+</head>
+<body class="h-screen flex flex-col">
+    <div id="loading-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-black">
+        <div class="w-64">
+            <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+                <div id="loading-bar" class="h-2 bg-[#d946ef] w-0 transition-all"></div>
+            </div>
+            <p class="text-xs text-white/40 mt-2 text-center mono uppercase tracking-widest">Loading...</p>
+        </div>
+    </div>
+    <div class="bg-mesh"></div>
+    <div class="bg-noise"></div>
+
+    <!-- Top Navigation -->
+    <header class="h-14 border-b border-white/5 flex items-center justify-between px-6 bg-black/20 backdrop-blur-md">
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2">
+                <div class="w-2 h-2 rounded-full bg-[#d946ef] shadow-[0_0_10px_#d946ef]"></div>
+                <span class="mono text-xs font-bold tracking-widest uppercase">GhostBin <span class="text-white/40">//</span> v2.0</span>
+            </div>
+            <div class="h-4 w-px bg-white/10"></div>
+            <span id="file-id-display" class="mono text-[10px] text-white/40 uppercase tracking-tighter">ID: {{ file_id or 'anonymous' }}</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <a href="/" class="mono text-[10px] text-white/60 hover:text-[#d946ef] transition-colors border border-white/10 px-3 py-1 rounded bg-white/5">NEW_ENTRY</a>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow flex overflow-hidden">
+        
+        <!-- Sidebar: Metadata & Actions -->
+        <aside class="w-64 border-r border-white/5 flex flex-col bg-black/40 backdrop-blur-xl">
+            <div class="p-6 space-y-8 flex-grow">
+                <div>
+                    <label class="mono text-[9px] text-white/30 uppercase tracking-[0.2em] block mb-3">Security Level</label>
+                    <div class="p-3 rounded-lg border border-white/5 bg-white/5">
+                        <p class="text-[11px] mono text-[#d946ef] mb-1">Encrypted: {{ 'YES' if encrypted else 'NO' }}</p>
+                        <p class="text-[9px] text-white/40 mono">Protocol: AES-256-GCM</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="mono text-[9px] text-white/30 uppercase tracking-[0.2em] block mb-3">Asset Data</label>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-[10px] mono">
+                            <span class="text-white/40">Status</span>
+                            <span class="text-green-500">Live</span>
+                        </div>
+                        <div class="flex justify-between text-[10px] mono">
+                            <span class="text-white/40">Lines</span>
+                            <span id="sidebar-lines" class="text-white/80">0</span>
+                        </div>
+                        <div class="flex justify-between text-[10px] mono">
+                            <span class="text-white/40">Created</span>
+                            <span class="text-white/80">{{ timestamp or 'Just Now' }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 space-y-2">
+                    <button onclick="copyToClipboard()" class="w-full flex items-center justify-between px-3 py-2 rounded border border-white/10 hover:border-[#d946ef]/50 hover:bg-[#d946ef]/5 transition-all text-[11px] mono text-white/70">
+                        <span>Copy Contents</span>
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1" stroke-width="2"/></svg>
+                    </button>
+                    <button onclick="downloadActive()" class="w-full flex items-center justify-between px-3 py-2 rounded border border-white/10 hover:border-[#d946ef]/50 hover:bg-[#d946ef]/5 transition-all text-[11px] mono text-white/70">
+                        <span>Raw Download</span>
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" stroke-width="2"/></svg>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-6 border-t border-white/5">
+                <p class="text-[9px] mono text-white/20 text-center tracking-tighter uppercase">GhostBin Node Terminal // User-Session: Active</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area (Full width) -->
+        <section class="flex-grow flex flex-col relative bg-black/20">
+            
+            <!-- Unlock Overlay -->
+            <div id="unlock-container" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 {{ '' if encrypted else 'hidden' }}">
+                <div class="w-full max-w-sm p-8 rounded-2xl border border-white/10 glass-panel shadow-2xl text-center">
+                    <div class="w-12 h-12 bg-[#d946ef]/10 border border-[#d946ef]/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-5 h-5 text-[#d946ef]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <h2 class="text-white font-semibold mb-2">Decryption Required</h2>
+                    <p class="text-xs text-white/40 mb-6 mono">Content is locked with AES-256. Provide key.</p>
+                    <input type="password" id="view-pass" placeholder="SECRET_KEY" class="w-full bg-black/50 border border-white/10 rounded-lg px-4 py-3 text-sm text-[#d946ef] mono outline-none focus:border-[#d946ef]/50 mb-4 transition-all">
+                    <button onclick="attemptUnlock()" id="decrypt-btn" class="w-full bg-[#d946ef] text-white font-bold py-3 rounded-lg text-xs mono uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all">Unlock Buffer</button>
+                </div>
+            </div>
+
+            <!-- Loader -->
+            <div id="loading-spinner" class="absolute inset-0 flex items-center justify-center z-40 bg-black/40">
+                <div class="flex flex-col items-center">
+                    <div class="w-10 h-10 border-2 border-white/5 border-t-[#d946ef] rounded-full animate-spin mb-4"></div>
+                    <span class="mono text-[10px] text-white/40 tracking-[0.3em] uppercase">Reading Stream</span>
+                </div>
+            </div>
+
+            <!-- Editor View -->
+            <div id="text-viewer" class="hidden flex-grow flex flex-col h-full overflow-hidden">
+                <div class="h-10 border-b border-white/5 bg-white/5 flex items-center px-4 justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2 h-2 rounded-full bg-yellow-500/50"></span>
+                        <span class="text-[10px] mono text-white/40 uppercase">Mode: Read-Only Shell</span>
+                    </div>
+                    <span id="file-meta" class="text-[10px] mono text-[#d946ef]">ACCESS_GRANTED</span>
+                </div>
+                <div class="flex-grow overflow-auto custom-scroll p-6 lg:p-10">
+                    <pre id="output" class="mono text-[13px] text-neutral-300 leading-[1.8] whitespace-pre-wrap selection:bg-[#d946ef]/30"></pre>
+                </div>
+            </div>
+
+            <!-- Media View -->
+            <div id="media-viewer" class="hidden flex-grow p-10 flex items-center justify-center overflow-auto custom-scroll">
+                <!-- Images/Videos -->
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const fileId = "{{ file_id }}";
+        const isEncrypted = {{ 'true' if encrypted else 'false' | lower }} === true;
+        let decryptedBlob = null;
+        let activeContent = "";
+
+        async function decryptData(combined, password) {
+            const data = new Uint8Array(combined);
+            const salt = data.slice(0, 16);
+            const iv = data.slice(16, 28);
+            const encrypted = data.slice(28);
+
+            const enc = new TextEncoder();
+            const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+            const key = await crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" },
+                keyMaterial,
+                { name: "AES-GCM", length: 256 },
+                false,
+                ["decrypt"]
+            );
+
+            return await crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, encrypted);
+        }
+
+        async function attemptUnlock() {
+            const passInput = document.getElementById('view-pass');
+            const decryptBtn = document.getElementById('decrypt-btn');
+            const pass = passInput.value;
+
+            if (!pass) return;
+
+            passInput.disabled = true;
+            decryptBtn.innerText = "PROCESSING...";
+
+            try {
+                const response = await fetch(`/api/raw/${fileId}`);
+                if (!response.ok) throw new Error("Fetch failed");
+
+                const rawBuffer = await response.arrayBuffer();
+                const decrypted = await decryptData(rawBuffer, pass);
+                decryptedBlob = new Blob([decrypted]);
+
+                document.getElementById('unlock-container').classList.add('hidden');
+                processContent(decrypted);
+
+                // ✅ Tell server the decryption succeeded
+                await fetch(`/api/confirm-decrypt/${fileId}`, { method: 'POST' });
+
+            } catch (e) {
+                passInput.disabled = false;
+                passInput.value = "";
+                passInput.classList.add('border-red-500');
+                decryptBtn.innerText = "INVALID KEY";
+                setTimeout(() => {
+                    decryptBtn.innerText = "Unlock Buffer";
+                    passInput.classList.remove('border-red-500');
+                }, 2000);
+            }
+        }
+
+        function processContent(buffer) {
+            document.getElementById('loading-spinner').classList.add('hidden');
+            
+            const arr = new Uint8Array(buffer).subarray(0, 4);
+            let header = "";
+            for(let i = 0; i < arr.length; i++) header += arr[i].toString(16).padStart(2, '0');
+            
+            const isImage = ["89504e47", "ffd8ffe0", "ffd8ffe1", "ffd8ffe2", "47494638"].some(sig => header.startsWith(sig));
+
+            if (isImage) {
+                const url = URL.createObjectURL(decryptedBlob);
+                const mediaView = document.getElementById('media-viewer');
+                mediaView.innerHTML = `<img src="${url}" class="max-w-full max-h-[85vh] rounded-lg shadow-2xl border border-white/10 active-glow">`;
+                mediaView.classList.remove('hidden');
+            } else {
+                const textView = document.getElementById('text-viewer');
+                const decoder = new TextDecoder();
+                activeContent = decoder.decode(buffer);
+                document.getElementById('output').innerText = activeContent;
+                document.getElementById('sidebar-lines').innerText = activeContent.split('\n').length;
+                textView.classList.remove('hidden');
+            }
+        }
+
+        function copyToClipboard() {
+            if (!activeContent) return;
+            const el = document.createElement('textarea');
+            el.value = activeContent;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            
+            const btn = event.currentTarget;
+            const original = btn.innerHTML;
+            btn.innerHTML = `<span>Copied!</span><svg class="w-3 h-3 text-green-500" fill="currentColor" viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"/></svg>`;
+            setTimeout(() => btn.innerHTML = original, 2000);
+        }
+
+        async function loadPlaintext() {
+            try {
+                const response = await fetch(`/api/raw/${fileId}`);
+                if(!response.ok) throw new Error("Asset unavailable");
+                const blob = await response.blob();
+                decryptedBlob = blob;
+                const buffer = await blob.arrayBuffer();
+                processContent(buffer);
+            } catch(e) {
+                document.getElementById('loading-spinner').innerHTML = `<div class="text-red-500 mono text-[10px] uppercase">${e.message}</div>`;
+            }
+        }
+
+        function downloadActive() {
+            if(!decryptedBlob) return;
+            const url = URL.createObjectURL(decryptedBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `ghost_asset.bin`;
+            a.click();
+        }
+
+        if(!isEncrypted) {
+            window.onload = loadPlaintext;
+        } else {
+            document.getElementById('loading-spinner').classList.add('hidden');
+        }
+
+        document.getElementById('unlock-container').classList.add('show');
+
+
+
+
+        const loadingBar = document.getElementById('loading-bar');
+const loadingOverlay = document.getElementById('loading-overlay');
+
+let progress = 0;
+const interval = setInterval(() => {
+    progress += Math.random() * 10;
+    if (progress >= 100) progress = 100;
+    loadingBar.style.width = progress + '%';
+}, 100);
+
+function finishLoading() {
+    clearInterval(interval);
+    loadingBar.style.width = '100%';
+    setTimeout(() => {
+        loadingOverlay.classList.add('hidden');
+    }, 300);
+}
+
+window.onload = async () => {
+    if (!isEncrypted) await loadPlaintext();
+    finishLoading();
+};
+    </script>
+</body>
+</html>

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="https://i.ibb.co/XrBkzZrT/output-smallpngtools-3-1-removebg-preview-2.png">
+    <title>GHOSTBIN // Advanced Encrypted Storage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;700&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ghost-accent: #d946ef;
+            --ghost-accent-dark: #701a75;
+            --ghost-bg: #030303;
+            --ghost-surface: #0a0a0a;
+            --ghost-border: #1a1a1a;
+            --ghost-glow: rgba(217, 70, 239, 0.15);
+        }
+        body { background-color: var(--ghost-bg); color: #e2e8f0; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: var(--ghost-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--ghost-border); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--ghost-accent); }
+        .glass-panel { background: rgba(10, 10, 10, 0.8); backdrop-filter: blur(12px); border: 1px solid var(--ghost-border); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8); }
+        .cyber-button { position: relative; overflow: hidden; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border: 1px solid var(--ghost-border); }
+        .cyber-button:hover:not(:disabled) { border-color: var(--ghost-accent); box-shadow: 0 0 20px var(--ghost-glow); }
+        .cyber-button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .tab-active { background: linear-gradient(to bottom, transparent, rgba(217, 70, 239, 0.05)); border-bottom: 2px solid var(--ghost-accent) !important; color: var(--ghost-accent) !important; }
+        .scanline { width: 100%; height: 10px; z-index: 100; background: linear-gradient(to bottom, transparent, var(--ghost-glow), transparent); opacity: 0.1; position: fixed; top: -10px; animation: scanline 6s linear infinite; pointer-events: none; }
+        @keyframes scanline { 0% { top: -10vh; } 100% { top: 110vh; } }
+        .grid-bg { background-image: radial-gradient(var(--ghost-border) 1px, transparent 1px); background-size: 30px 30px; position: fixed; inset: 0; z-index: -1; opacity: 0.5; }
+        textarea { scrollbar-width: thin; scrollbar-color: var(--ghost-border) transparent; }
+        select, input { background: transparent; border: 1px solid var(--ghost-border); outline: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-black">
+        <div class="w-64 text-center">
+            <div class="h-1 bg-white/5 rounded-full overflow-hidden mb-4">
+                <div id="loading-bar" class="h-full bg-[#d946ef] w-0 transition-all duration-300"></div>
+            </div>
+            <p class="text-[10px] text-white/40 mono uppercase tracking-[0.2em]">Initializing_Protocol</p>
+        </div>
+    </div>
+
+    <div class="scanline"></div>
+    <div class="grid-bg"></div>
+
+    <header class="h-16 border-b border-[#1a1a1a] bg-black/80 backdrop-blur-xl flex items-center px-6 sticky top-0 z-50">
+        <div class="flex items-center justify-between w-full max-w-7xl mx-auto">
+            <div class="flex items-center space-x-6">
+                <div class="flex items-center space-x-3 cursor-pointer" onclick="window.location.reload()">
+                    <img src="https://i.ibb.co/XrBkzZrT/output-smallpngtools-3-1-removebg-preview-2.png" alt="GhostBin Logo" class="h-8 w-auto">
+                    <span class="mono font-extrabold tracking-widest text-lg uppercase text-white">
+                        Ghost<span class="text-[#d946ef]">Bin</span>
+                    </span>
+                </div>
+                
+                <nav class="hidden md:flex items-center space-x-4">
+                    <div class="h-4 w-[1px] bg-white/10 mx-2"></div>
+                    <span class="text-[10px] mono text-gray-500 uppercase tracking-widest">v2.5_STABLE</span>
+                    <span id="session-tag" class="text-[10px] mono text-[#d946ef] uppercase tracking-widest">AUTH_AWAITING</span>
+                    <span class="text-[10px] mono text-green-500 uppercase tracking-widest bg-green-500/10 px-2 py-0.5 rounded">ONLINE</span>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto w-full p-4 lg:p-8 flex-grow">
+        <div class="flex flex-col lg:flex-row items-stretch gap-6">
+            <!-- Sidebar -->
+            <aside class="w-full lg:w-72 flex flex-col gap-4 shrink-0">
+                <div class="glass-panel rounded-xl p-5 flex-grow flex flex-col">
+                    <label class="text-[10px] mono text-gray-500 uppercase block mb-4 tracking-widest font-bold">Global Parameters</label>
+                    <div class="space-y-6 flex-grow">
+                        <div class="space-y-2">
+                            <span class="text-[9px] mono text-[#d946ef] flex items-center">
+                                <svg class="w-3 h-3 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                DATA_EXPIRATION
+                            </span>
+                            <select id="expiry-select" class="w-full px-3 py-2.5 text-xs mono text-gray-300 rounded border-[#1a1a1a] focus:border-[#d946ef] transition-colors cursor-pointer bg-black/50">
+                                <option value="forever">INFINITY_PERSIST</option>
+                                <option value="once">VOLATILE_BURN</option>
+                                <option value="hour">01_HOUR_TTL</option>
+                                <option value="day">24_HOUR_TTL</option>
+                                <option value="week">07_DAY_TTL</option>
+                            </select>
+                        </div>
+                        <div class="space-y-2">
+                            <span class="text-[9px] mono text-[#d946ef] flex items-center">
+                                <svg class="w-3 h-3 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /></svg>
+                                CRYPTO_PHRASE
+                            </span>
+                            <input type="password" id="crypto-pass" placeholder="UNSET" class="w-full px-3 py-2.5 text-xs mono text-gray-300 rounded border-[#1a1a1a] focus:border-[#d946ef] transition-colors bg-black/50">
+                        </div>
+                        <div class="pt-6 border-t border-white/5 space-y-4">
+                            <button onclick="searchPrompt()" class="w-full py-2.5 px-4 text-[10px] mono text-gray-400 border border-white/10 rounded-lg hover:bg-white/5 hover:text-[#d946ef] transition-all flex items-center justify-between group">
+                                <span>SEARCH_BY_ID</span>
+                                <svg class="w-3 h-3 group-hover:scale-125 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Workspace -->
+            <section class="flex-grow flex flex-col space-y-4 min-w-0">
+                <!-- Result Box - Now Always Visible with Placeholder -->
+                <div id="result-box" class="glass-panel rounded-xl p-6 border-l-4 border-l-white/10 transition-all duration-500">
+                    <div class="flex items-start justify-between">
+                        <div class="overflow-hidden">
+                            <p id="result-label" class="text-[10px] mono text-gray-500 mb-1 transition-colors">STAGED_ASSET_AWAITING</p>
+                            <p class="text-gray-600 text-sm mono break-all leading-relaxed transition-colors" id="result-id">HTTP://NULL.VOID/F/PENDING</p>
+                        </div>
+                        <button id="copy-btn" onclick="copyResult()" class="shrink-0 p-2 hover:bg-white/5 rounded-lg transition-colors group ml-4 opacity-50 cursor-not-allowed" title="Copy to clipboard">
+                            <svg class="w-5 h-5 text-gray-500 group-hover:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-panel flex-grow rounded-xl overflow-hidden flex flex-col min-h-[500px]">
+                    <div class="flex bg-black/40 border-b border-white/5">
+                        <button id="tab-paste" onclick="switchTab('paste')" class="px-8 py-5 text-[10px] mono font-bold uppercase transition-all tab-active tracking-widest flex items-center">
+                            <span class="opacity-30 mr-2">01.</span> PASTE_BUFFER
+                        </button>
+                        <button id="tab-file" onclick="switchTab('file')" class="px-8 py-5 text-[10px] mono font-bold text-gray-500 hover:text-gray-300 uppercase transition-all tracking-widest flex items-center">
+                            <span class="opacity-30 mr-2">02.</span> FILE_DROP
+                        </button>
+                    </div>
+
+                    <div class="p-0 flex-grow relative overflow-hidden">
+                        <div id="section-paste" class="h-full">
+                            <textarea id="paste-input" spellcheck="false" placeholder="/* Drop your data here... */" 
+                                class="w-full h-full bg-transparent p-8 mono text-sm text-gray-300 focus:outline-none resize-none leading-relaxed"></textarea>
+                        </div>
+                        <div id="section-file" class="hidden p-8 h-full">
+                            <div id="drop-zone" class="h-full border-2 border-dashed border-white/5 rounded-xl flex flex-col items-center justify-center hover:border-[#d946ef]/40 hover:bg-[#d946ef]/5 transition-all cursor-pointer text-center group">
+                                <input type="file" id="file-input" class="hidden" onchange="handleFileSelect(event)">
+                                <div class="w-16 h-16 mb-6 rounded-full bg-white/5 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                    <svg class="w-8 h-8 text-gray-500 group-hover:text-[#d946ef]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+                                </div>
+                                <p id="file-label" class="mono text-sm text-gray-400 uppercase tracking-widest">Drag & Drop Asset</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-6 border-t border-white/5 bg-black/40 flex flex-col sm:flex-row items-center justify-between gap-6">
+                        <div class="flex items-center space-x-8 text-[9px] mono text-gray-500 uppercase">
+                            <div class="flex flex-col">
+                                <span class="opacity-50">STATUS</span>
+                                <span class="text-white" id="buffer-status">READY</span>
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="opacity-50">LENGTH</span>
+                                <span class="text-white" id="char-count">0</span>
+                            </div>
+                        </div>
+                        <button onclick="executeUpload()" id="uploadBtn" class="cyber-button w-full sm:w-auto bg-white text-black font-extrabold px-10 py-3.5 rounded-lg text-[10px] mono uppercase tracking-widest flex items-center justify-center space-x-3">
+                            <span>EXECUTE_DEPLOYMENT</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="mt-8 glass-panel rounded-xl p-4 mono relative overflow-hidden">
+            <div class="flex items-center justify-between mb-3 border-b border-white/5 pb-2">
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 bg-[#d946ef] rounded-full animate-pulse"></div>
+                    <span class="text-[10px] text-gray-400 uppercase tracking-widest font-bold">Session_Console</span>
+                </div>
+                <button onclick="clearLogs()" class="text-[9px] text-gray-600 hover:text-[#d946ef] uppercase transition-colors">[PURGE_LOGS]</button>
+            </div>
+            <div class="h-32 overflow-y-auto" id="console-container">
+                <div id="console-log" class="text-[10px] space-y-1"></div>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        let currentSession = null;
+        let selectedFile = null;
+        let activeTab = 'paste';
+
+        // Session Fetcher
+        async function fetchSession() {
+            try {
+                const response = await fetch('/v1/userSession', { method: 'POST' });
+                if (!response.ok) throw new Error("Network response was not ok");
+                const data = await response.json();
+                currentSession = data.session;
+                
+                const sessionTag = document.getElementById('session-tag');
+                if (sessionTag) {
+                    sessionTag.innerText = `AUTH_UID: ${currentSession.substring(0, 12)}`;
+                }
+                
+                addLog(`SYSTEM_INITIALIZED: SESSION_${currentSession.substring(0,8)}`, "success");
+                return true;
+            } catch(e) { 
+                addLog("HANDSHAKE_FAILURE: SERVER OFFLINE", "error"); 
+                console.error(e);
+                return false;
+            }
+        }
+
+        // Encryption Helpers
+        async function deriveKey(password, salt) {
+            const enc = new TextEncoder();
+            const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+            return crypto.subtle.deriveKey(
+                { name: "PBKDF2", salt: salt, iterations: 100000, hash: "SHA-256" },
+                keyMaterial,
+                { name: "AES-GCM", length: 256 },
+                false,
+                ["encrypt"]
+            );
+        }
+
+        async function encryptData(data, password) {
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const key = await deriveKey(password, salt);
+            const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, data);
+            
+            const combined = new Uint8Array(salt.length + iv.length + encrypted.byteLength);
+            combined.set(salt, 0);
+            combined.set(iv, salt.length);
+            combined.set(new Uint8Array(encrypted), salt.length + iv.length);
+            return combined;
+        }
+
+        // UI Helpers
+        function switchTab(type) {
+            activeTab = type;
+            document.getElementById('section-paste').classList.toggle('hidden', type !== 'paste');
+            document.getElementById('section-file').classList.toggle('hidden', type !== 'file');
+            document.getElementById('tab-paste').classList.toggle('tab-active', type === 'paste');
+            document.getElementById('tab-file').classList.toggle('tab-active', type === 'file');
+            document.getElementById('buffer-status').innerText = type.toUpperCase() + '_MODE';
+            addLog(`VIEWPORT_SWITCHED: MODE_${type.toUpperCase()}`);
+        }
+
+        function handleFileSelect(e) { 
+            if (e.target.files.length > 0) {
+                selectedFile = e.target.files[0];
+                document.getElementById('file-label').innerText = `STAGED: ${selectedFile.name.toUpperCase()}`;
+                addLog(`ASSET_MOUNTED: ${selectedFile.name}`);
+            }
+        }
+
+        // Main Upload Execution
+        async function executeUpload() {
+            if (!currentSession) {
+                const success = await fetchSession();
+                if (!success) return;
+            }
+            
+            const password = document.getElementById('crypto-pass').value;
+            const expiry = document.getElementById('expiry-select').value;
+            const btn = document.getElementById('uploadBtn');
+            const resultBox = document.getElementById('result-box');
+            const resultLabel = document.getElementById('result-label');
+            const resultId = document.getElementById('result-id');
+            const copyBtn = document.getElementById('copy-btn');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="animate-pulse">UPLOADING...</span>';
+            addLog("DEPLOYMENT_SEQUENCE_STARTING...");
+
+            try {
+                let blob;
+                let originalName = selectedFile ? selectedFile.name : "paste.txt";
+
+                if (activeTab === 'paste') {
+                    const text = document.getElementById('paste-input').value;
+                    if (!text) throw new Error("BUFFER_EMPTY");
+                    blob = new Blob([text], { type: 'text/plain' });
+                } else {
+                    if (!selectedFile) throw new Error("NO_ASSET");
+                    blob = selectedFile;
+                }
+
+                if (password) {
+                    addLog("ENCRYPTING_PAYLOAD...");
+                    const arrayBuffer = await blob.arrayBuffer();
+                    const encrypted = await encryptData(arrayBuffer, password);
+                    blob = new Blob([encrypted], { type: 'application/octet-stream' });
+                    originalName += ".ghost";
+                }
+
+                const formData = new FormData();
+                formData.append('file', blob, originalName);
+                formData.append('session', currentSession);
+                formData.append('expiry', expiry);
+                formData.append('encrypted', password ? "true" : "false");
+
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                if (result.status === 'success') {
+                    const fullUrl = window.location.origin + result.view_url + (password ? "#SECURED" : "");
+                    
+                    // Update UI to Success state
+                    resultId.innerText = fullUrl;
+                    resultId.classList.remove('text-gray-600');
+                    resultId.classList.add('text-white');
+                    
+                    resultLabel.innerText = 'STAGED_ASSET_READY';
+                    resultLabel.classList.remove('text-gray-500');
+                    resultLabel.classList.add('text-[#d946ef]');
+                    
+                    resultBox.classList.remove('border-l-white/10');
+                    resultBox.classList.add('border-l-[#d946ef]');
+                    
+                    copyBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    copyBtn.classList.add('opacity-100', 'cursor-pointer');
+                    
+                    addLog(`RELAY_CONFIRMED: ID_${result.id.substring(0,8)}`, "success");
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    throw new Error(result.message || "UPLOAD_FAILED");
+                }
+
+            } catch(e) { 
+                addLog("ERROR: " + e.message, "error"); 
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>EXECUTE_DEPLOYMENT</span>';
+            }
+        }
+
+        function copyResult() {
+            const text = document.getElementById('result-id').innerText;
+            if (!text || text.includes('PENDING')) return;
+            
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text).then(() => addLog("CLIPBOARD_UPDATED"));
+            } else {
+                const el = document.createElement('textarea');
+                el.value = text;
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+                addLog("CLIPBOARD_UPDATED");
+            }
+        }
+
+        function searchPrompt() {
+            const id = prompt("Enter Asset ID:");
+            if (id) window.location.href = `/f/${id}`;
+        }
+
+        function addLog(msg, type="info") {
+            const log = document.getElementById('console-log');
+            const d = document.createElement('div');
+            let color = "text-gray-500";
+            if (type === "error") color = "text-red-500";
+            if (type === "success") color = "text-[#d946ef]";
+            d.className = `${color} flex space-x-2`;
+            d.innerHTML = `<span class="opacity-30">[${new Date().toLocaleTimeString()}]</span><span>${msg}</span>`;
+            log.appendChild(d);
+            document.getElementById('console-container').scrollTop = log.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('console-log').innerHTML = "";
+        }
+
+        document.getElementById('paste-input').addEventListener('input', (e) => {
+            document.getElementById('char-count').innerText = e.target.value.length;
+        });
+
+        document.getElementById('drop-zone').onclick = () => document.getElementById('file-input').click();
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const loadingBar = document.getElementById('loading-bar');
+            const loadingOverlay = document.getElementById('loading-overlay');
+            
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress > 85) {
+                    progress = 85;
+                    clearInterval(progressInterval);
+                }
+                loadingBar.style.width = progress + '%';
+            }, 100);
+
+            await fetchSession();
+
+            clearInterval(progressInterval);
+            loadingBar.style.width = '100%';
+            
+            setTimeout(() => {
+                loadingOverlay.style.opacity = '0';
+                loadingOverlay.style.transition = 'opacity 0.4s ease';
+                setTimeout(() => {
+                    loadingOverlay.classList.add('hidden');
+                }, 400);
+            }, 300);
+        });
+    </script>
+</body>
+</html>
